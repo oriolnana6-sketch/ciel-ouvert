@@ -1,22 +1,34 @@
-// Serveur tout-en-un CIEL OUVERT (SQLite + API + Socket.IO + WebRTC + PWA + Icônes PNG)
+// Serveur tout-en-un CIEL OUVERT (SQLite intégré Node + API + Socket.IO + WebRTC + PWA)
 const path = require('path');
 const http = require('http');
 const zlib = require('zlib');
+const sqlite = require('node:sqlite');
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const Database = require('better-sqlite3');
 const { Server } = require('socket.io');
 
+const Database = sqlite.Database || sqlite.DatabaseSync;
 const PORT = Number(process.env.PORT) || 4000;
 const JWT_SECRET = process.env.JWT_SECRET || 'ciel_ouvert_secret_2026_production';
 const DB_PATH = process.env.DB_PATH || (process.env.RENDER ? '/tmp/ciel_ouvert.db' : path.join(__dirname, 'ciel_ouvert.db'));
 
 // ==================== BASE DE DONNÉES SQLITE ====================
 const db = new Database(DB_PATH);
-db.pragma('foreign_keys = ON');
-db.pragma('journal_mode = WAL');
+db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+
+function runTx(fn) {
+  db.exec('BEGIN');
+  try {
+    const out = fn();
+    db.exec('COMMIT');
+    return out;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS users (
@@ -227,7 +239,7 @@ app.post('/api/auth/register', (req, res) => {
     const role = db.prepare('SELECT COUNT(*) AS c FROM users').get().c === 0 ? 'admin' : 'membre';
     const hash = bcrypt.hashSync(password, 10);
     const r = db.prepare('INSERT INTO users (name, email, password_hash, phone, role) VALUES (?, ?, ?, ?, ?)').run(name.trim(), normEmail, hash, (phone || '').trim(), role);
-    const user = db.prepare('SELECT id, name, email, phone, role, created_at FROM users WHERE id = ?').get(r.lastInsertRowid);
+    const user = db.prepare('SELECT id, name, email, phone, role, created_at FROM users WHERE id = ?').get(Number(r.lastInsertRowid));
     const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '30d' });
     res.status(201).json({ message: role === 'admin' ? 'Compte Admin créé !' : 'Bienvenue dans CIEL OUVERT !', token, user });
   } catch (e) { res.status(500).json({ error: 'Erreur inscription.' }); }
@@ -260,7 +272,7 @@ app.post('/api/themes', auth, (req, res) => {
     return res.status(400).json({ error: 'Tous les champs du thème sont requis.' });
   }
   const r = db.prepare('INSERT INTO themes (title, key_verse, week_label, meditation, author_id, author_name) VALUES (?, ?, ?, ?, ?, ?)').run(title.trim(), key_verse.trim(), week_label.trim(), meditation.trim(), req.user.id, req.user.name);
-  res.status(201).json({ theme: db.prepare('SELECT * FROM themes WHERE id = ?').get(r.lastInsertRowid) });
+  res.status(201).json({ theme: db.prepare('SELECT * FROM themes WHERE id = ?').get(Number(r.lastInsertRowid)) });
 });
 
 app.delete('/api/themes/:id', auth, (req, res) => {
@@ -281,7 +293,7 @@ app.post('/api/notes', auth, (req, res) => {
   const { theme_id, content } = req.body || {};
   if (!Number(theme_id) || !content?.trim()) return res.status(400).json({ error: 'Note vide ou thème invalide.' });
   const r = db.prepare('INSERT INTO notes (theme_id, user_id, author_name, content) VALUES (?, ?, ?, ?)').run(Number(theme_id), req.user.id, req.user.name, content.trim());
-  res.status(201).json({ note: db.prepare('SELECT * FROM notes WHERE id = ?').get(r.lastInsertRowid) });
+  res.status(201).json({ note: db.prepare('SELECT * FROM notes WHERE id = ?').get(Number(r.lastInsertRowid)) });
 });
 
 app.delete('/api/notes/:id', auth, (req, res) => {
@@ -302,7 +314,7 @@ app.post('/api/prayers', auth, (req, res) => {
   const { title, description, is_anonymous } = req.body || {};
   if (!title?.trim()) return res.status(400).json({ error: 'Sujet requis.' });
   const r = db.prepare('INSERT INTO prayers (title, description, user_id, author_name, is_anonymous) VALUES (?, ?, ?, ?, ?)').run(title.trim(), (description || '').trim(), req.user.id, req.user.name, is_anonymous ? 1 : 0);
-  res.status(201).json({ prayer: db.prepare('SELECT * FROM prayers WHERE id = ?').get(r.lastInsertRowid) });
+  res.status(201).json({ prayer: db.prepare('SELECT * FROM prayers WHERE id = ?').get(Number(r.lastInsertRowid)) });
 });
 
 app.patch('/api/prayers/:id/answered', auth, (req, res) => {
@@ -332,7 +344,7 @@ app.post('/api/sessions', auth, (req, res) => {
     return res.status(400).json({ error: 'Titre et date valides requis.' });
   }
   const r = db.prepare('INSERT INTO sessions (title, scheduled_at, meeting_link, description, created_by) VALUES (?, ?, ?, ?, ?)').run(title.trim(), new Date(scheduled_at).toISOString(), (meeting_link || '').trim(), (description || '').trim(), req.user.id);
-  res.status(201).json({ session: db.prepare('SELECT * FROM sessions WHERE id = ?').get(r.lastInsertRowid) });
+  res.status(201).json({ session: db.prepare('SELECT * FROM sessions WHERE id = ?').get(Number(r.lastInsertRowid)) });
 });
 
 app.delete('/api/sessions/:id', auth, (req, res) => {
@@ -381,10 +393,10 @@ app.get('/api/settings/public', (req, res) => {
 app.put('/api/settings', auth, adminOnly, (req, res) => {
   const { vision, rules } = req.body || {};
   const up = db.prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=CURRENT_TIMESTAMP');
-  db.transaction(() => {
+  runTx(() => {
     if (typeof vision === 'string') up.run('vision', vision.trim());
     if (typeof rules === 'string') up.run('rules', rules.trim());
-  })();
+  });
   res.json({ message: 'Vision et règles enregistrées.' });
 });
 
@@ -421,26 +433,26 @@ app.get('/api/admin/export', auth, adminOnly, (req, res) => {
 app.post('/api/admin/import', auth, adminOnly, (req, res) => {
   const data = req.body?.data || req.body || {};
   const defHash = bcrypt.hashSync('CielOuvert2026!', 10);
-  db.transaction(() => {
+  runTx(() => {
     (data.users || []).forEach(u => u.email && db.prepare('INSERT OR IGNORE INTO users (id, name, email, password_hash, phone, role) VALUES (?,?,?,?,?,?)').run(u.id || null, u.name || 'Membre', u.email, defHash, u.phone || '', u.role === 'admin' ? 'admin' : 'membre'));
     (data.themes || []).forEach(t => t.title && db.prepare('INSERT OR REPLACE INTO themes (id, title, key_verse, week_label, meditation, author_id, author_name, created_at) VALUES (?,?,?,?,?,?,?,?)').run(t.id || null, t.title, t.key_verse || '', t.week_label || '', t.meditation || '', t.author_id || req.user.id, t.author_name || req.user.name, t.created_at || new Date().toISOString()));
     (data.notes || []).forEach(n => n.theme_id && db.prepare('INSERT OR REPLACE INTO notes (id, theme_id, user_id, author_name, content, created_at) VALUES (?,?,?,?,?,?)').run(n.id || null, n.theme_id, n.user_id || req.user.id, n.author_name || req.user.name, n.content || '', n.created_at || new Date().toISOString()));
     (data.prayers || []).forEach(p => p.title && db.prepare('INSERT OR REPLACE INTO prayers (id, title, description, user_id, author_name, is_anonymous, is_answered, answered_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)').run(p.id || null, p.title, p.description || '', p.user_id || req.user.id, p.author_name || req.user.name, p.is_anonymous ? 1 : 0, p.is_answered ? 1 : 0, p.answered_at || null, p.created_at || new Date().toISOString()));
     (data.sessions || []).forEach(s => s.title && db.prepare('INSERT OR REPLACE INTO sessions (id, title, scheduled_at, meeting_link, description, created_by, created_at) VALUES (?,?,?,?,?,?,?)').run(s.id || null, s.title, s.scheduled_at, s.meeting_link || '', s.description || '', s.created_by || req.user.id, s.created_at || new Date().toISOString()));
     (data.settings || []).forEach(st => st.key && db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?,?)').run(st.key, st.value || ''));
-  })();
+  });
   res.json({ message: 'Import JSON réussi.' });
 });
 
 app.post('/api/admin/reset', auth, adminOnly, (req, res) => {
-  db.transaction(() => {
+  runTx(() => {
     db.prepare('DELETE FROM session_messages').run();
     db.prepare('DELETE FROM notes').run();
     db.prepare('DELETE FROM themes').run();
     db.prepare('DELETE FROM prayers').run();
     db.prepare('DELETE FROM sessions').run();
     db.prepare('DELETE FROM users WHERE id != ?').run(req.user.id);
-  })();
+  });
   res.json({ message: 'Données réinitialisées.' });
 });
 
@@ -510,7 +522,7 @@ io.on('connection', socket => {
     const author = socket.user?.name || senderName || 'Invité';
     const sid = /^\d+$/.test(rk) && db.prepare('SELECT id FROM sessions WHERE id=?').get(Number(rk)) ? Number(rk) : null;
     const r = db.prepare('INSERT INTO session_messages (session_id, room_key, user_id, sender_name, message) VALUES (?,?,?,?,?)').run(sid, rk, socket.user?.id || null, author, txt);
-    io.to(rk).emit('chat-message', db.prepare('SELECT * FROM session_messages WHERE id=?').get(r.lastInsertRowid));
+    io.to(rk).emit('chat-message', db.prepare('SELECT * FROM session_messages WHERE id=?').get(Number(r.lastInsertRowid)));
   });
 
   socket.on('disconnect', () => leaveRoom(socket));
