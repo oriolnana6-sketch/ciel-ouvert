@@ -1,4 +1,4 @@
-// Serveur tout-en-un CIEL OUVERT (SQLite intégré Node + API + Socket.IO + WebRTC + PWA)
+// Serveur tout-en-un CIEL OUVERT (SQLite intégré Node + Rôles stricts + Socket.IO + WebRTC + PWA)
 const path = require('path');
 const http = require('http');
 const zlib = require('zlib');
@@ -14,7 +14,6 @@ const PORT = Number(process.env.PORT) || 4000;
 const JWT_SECRET = process.env.JWT_SECRET || 'ciel_ouvert_secret_2026_production';
 const DB_PATH = process.env.DB_PATH || (process.env.RENDER ? '/tmp/ciel_ouvert.db' : path.join(__dirname, 'ciel_ouvert.db'));
 
-// ==================== BASE DE DONNÉES SQLITE ====================
 const db = new Database(DB_PATH);
 db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
 
@@ -105,7 +104,7 @@ const initSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALU
 initSetting.run('vision', '« Susciter des disciples zélés » (Matthieu 28:19-20).\n\nCIEL OUVERT est un groupe de prière chrétien dédié à l\'intercession fervente, à la méditation de la Parole de Dieu et à la croissance spirituelle.');
 initSetting.run('rules', '1. Respect, bienveillance et confidentialité absolue sur les sujets de prière.\n2. Fidélité aux temps de prière et de méditation.\n3. Partages fondés sur la Bible (Louis Segond 1910).\n4. Soutien fraternel dans l\'amour de Christ.');
 
-// ==================== GÉNÉRATEUR D'ICÔNES PNG POUR PWA / APK ====================
+// Générateur d'icônes PNG (PWA / APK)
 function crc32(buf) {
   let c = 0xffffffff;
   for (let i = 0; i < buf.length; i++) {
@@ -115,28 +114,22 @@ function crc32(buf) {
   return (c ^ 0xffffffff) >>> 0;
 }
 function pngChunk(type, data) {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length, 0);
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length, 0);
   const t = Buffer.from(type, 'ascii');
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(Buffer.concat([t, data])), 0);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(Buffer.concat([t, data])), 0);
   return Buffer.concat([len, t, data, crc]);
 }
 function makeIconPng(size) {
   const raw = Buffer.alloc(size * (size * 4 + 1));
   const c = size / 2;
   for (let y = 0; y < size; y++) {
-    const row = y * (size * 4 + 1);
-    raw[row] = 0;
+    const row = y * (size * 4 + 1); raw[row] = 0;
     for (let x = 0; x < size; x++) {
-      const i = row + 1 + x * 4;
-      const dx = x - c, dy = y - c, d = Math.sqrt(dx * dx + dy * dy);
+      const i = row + 1 + x * 4, dx = x - c, dy = y - c, d = Math.sqrt(dx * dx + dy * dy);
       let r = 30, g = 58, b = 95, a = 255;
       if (d < size * 0.44) {
         const t = 1 - d / (size * 0.44);
-        r = Math.round(30 + 44 * t);
-        g = Math.round(58 + 65 * t);
-        b = Math.round(95 + 72 * t);
+        r = Math.round(30 + 44 * t); g = Math.round(58 + 65 * t); b = Math.round(95 + 72 * t);
       }
       if (d >= size * 0.42 && d <= size * 0.45) { r = 203; g = 213; b = 225; }
       const v = Math.abs(dx) < size * 0.045 && dy > -size * 0.24 && dy < size * 0.24;
@@ -145,19 +138,12 @@ function makeIconPng(size) {
       raw[i] = r; raw[i + 1] = g; raw[i + 2] = b; raw[i + 3] = a;
     }
   }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4); ihdr[8] = 8; ihdr[9] = 6;
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    pngChunk('IHDR', ihdr),
-    pngChunk('IDAT', zlib.deflateSync(raw)),
-    pngChunk('IEND', Buffer.alloc(0))
-  ]);
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(size, 0); ihdr.writeUInt32BE(size, 4); ihdr[8] = 8; ihdr[9] = 6;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('IHDR', ihdr), pngChunk('IDAT', zlib.deflateSync(raw)), pngChunk('IEND', Buffer.alloc(0))]);
 }
 const ICON_192 = makeIconPng(192);
 const ICON_512 = makeIconPng(512);
 
-// ==================== EXPRESS & MIDDLEWARES ====================
 const app = express();
 const server = http.createServer(app);
 app.use(cors());
@@ -179,19 +165,18 @@ function auth(req, res, next) {
 }
 
 function adminOnly(req, res, next) {
-  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Réservé aux administrateurs.' });
+  if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Action réservée à l\'administrateur.' });
   next();
 }
 
-// ==================== FICHIERS PWA SERVIS AUTOMATIQUEMENT ====================
+// PWA
 app.get('/icon-192.png', (req, res) => res.type('image/png').send(ICON_192));
 app.get('/icon-512.png', (req, res) => res.type('image/png').send(ICON_512));
-
 app.get('/manifest.json', (req, res) => {
   res.type('application/manifest+json').json({
     name: 'CIEL OUVERT — Groupe de Prière',
     short_name: 'CIEL OUVERT',
-    description: 'Susciter des disciples zélés — Prière, Bible LSG 1910, Méditation et Salle en ligne.',
+    description: 'Susciter des disciples zélés — Prière, Bible LSG 1910 complète, Méditation et Salle en ligne.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
@@ -205,10 +190,9 @@ app.get('/manifest.json', (req, res) => {
     ]
   });
 });
-
 app.get('/sw.js', (req, res) => {
   res.type('application/javascript').send(`
-    const CACHE = 'ciel-ouvert-v1';
+    const CACHE = 'ciel-ouvert-v2';
     self.addEventListener('install', e => {
       e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/manifest.json', '/icon-192.png', '/icon-512.png'])));
       self.skipWaiting();
@@ -221,7 +205,6 @@ app.get('/sw.js', (req, res) => {
   `);
 });
 
-// ==================== ROUTES API ====================
 app.get('/api/health', (req, res) => res.json({ status: 'ok', app: 'CIEL OUVERT' }));
 
 // Auth
@@ -240,9 +223,9 @@ app.post('/api/auth/register', (req, res) => {
     const hash = bcrypt.hashSync(password, 10);
     const r = db.prepare('INSERT INTO users (name, email, password_hash, phone, role) VALUES (?, ?, ?, ?, ?)').run(name.trim(), normEmail, hash, (phone || '').trim(), role);
     const user = db.prepare('SELECT id, name, email, phone, role, created_at FROM users WHERE id = ?').get(Number(r.lastInsertRowid));
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '30d' });
-    res.status(201).json({ message: role === 'admin' ? 'Compte Admin créé !' : 'Bienvenue dans CIEL OUVERT !', token, user });
-  } catch (e) { res.status(500).json({ error: 'Erreur inscription.' }); }
+    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '365d' });
+    res.status(201).json({ message: role === 'admin' ? 'Compte Administrateur créé !' : 'Compte Membre créé !', token, user });
+  } catch { res.status(500).json({ error: 'Erreur inscription.' }); }
 });
 
 app.post('/api/auth/login', (req, res) => {
@@ -253,20 +236,20 @@ app.post('/api/auth/login', (req, res) => {
       return res.status(401).json({ error: 'Email ou mot de passe incorrect.' });
     }
     const user = { id: row.id, name: row.name, email: row.email, phone: row.phone, role: row.role, created_at: row.created_at };
-    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '30d' });
+    const token = jwt.sign({ id: user.id, role: user.role }, JWT_SECRET, { expiresIn: '365d' });
     res.json({ message: 'Connexion réussie.', token, user });
   } catch { res.status(500).json({ error: 'Erreur connexion.' }); }
 });
 
 app.get('/api/auth/me', auth, (req, res) => res.json({ user: req.user }));
 
-// Thèmes & Notes
+// Thèmes (Admin uniquement pour créer/supprimer) & Notes (tous les membres connectés)
 app.get('/api/themes', (req, res) => {
   const themes = db.prepare('SELECT t.*, (SELECT COUNT(*) FROM notes n WHERE n.theme_id = t.id) AS notes_count FROM themes t ORDER BY t.created_at DESC, t.id DESC').all();
   res.json({ themes });
 });
 
-app.post('/api/themes', auth, (req, res) => {
+app.post('/api/themes', auth, adminOnly, (req, res) => {
   const { title, key_verse, week_label, meditation } = req.body || {};
   if (!title?.trim() || !key_verse?.trim() || !week_label?.trim() || !meditation?.trim()) {
     return res.status(400).json({ error: 'Tous les champs du thème sont requis.' });
@@ -275,11 +258,9 @@ app.post('/api/themes', auth, (req, res) => {
   res.status(201).json({ theme: db.prepare('SELECT * FROM themes WHERE id = ?').get(Number(r.lastInsertRowid)) });
 });
 
-app.delete('/api/themes/:id', auth, (req, res) => {
-  const t = db.prepare('SELECT * FROM themes WHERE id = ?').get(Number(req.params.id));
-  if (!t) return res.status(404).json({ error: 'Introuvable.' });
-  if (req.user.role !== 'admin' && t.author_id !== req.user.id) return res.status(403).json({ error: 'Non autorisé.' });
-  db.prepare('DELETE FROM themes WHERE id = ?').run(t.id);
+app.delete('/api/themes/:id', auth, adminOnly, (req, res) => {
+  const id = Number(req.params.id);
+  db.prepare('DELETE FROM themes WHERE id = ?').run(id);
   res.json({ message: 'Thème et notes supprimés.' });
 });
 
@@ -299,7 +280,7 @@ app.post('/api/notes', auth, (req, res) => {
 app.delete('/api/notes/:id', auth, (req, res) => {
   const n = db.prepare('SELECT * FROM notes WHERE id = ?').get(Number(req.params.id));
   if (!n) return res.status(404).json({ error: 'Introuvable.' });
-  if (req.user.role !== 'admin' && n.user_id !== req.user.id) return res.status(403).json({ error: 'Non autorisé.' });
+  if (req.user.role !== 'admin' && n.user_id !== req.user.id) return res.status(403).json({ error: 'Vous ne pouvez supprimer que vos notes.' });
   db.prepare('DELETE FROM notes WHERE id = ?').run(n.id);
   res.json({ message: 'Note supprimée.' });
 });
@@ -328,17 +309,17 @@ app.patch('/api/prayers/:id/answered', auth, (req, res) => {
 app.delete('/api/prayers/:id', auth, (req, res) => {
   const p = db.prepare('SELECT * FROM prayers WHERE id = ?').get(Number(req.params.id));
   if (!p) return res.status(404).json({ error: 'Introuvable.' });
-  if (req.user.role !== 'admin' && p.user_id !== req.user.id) return res.status(403).json({ error: 'Non autorisé.' });
+  if (req.user.role !== 'admin' && p.user_id !== req.user.id) return res.status(403).json({ error: 'Vous ne pouvez supprimer que vos prières.' });
   db.prepare('DELETE FROM prayers WHERE id = ?').run(p.id);
   res.json({ message: 'Prière supprimée.' });
 });
 
-// Séances & Messages
+// Séances (Admin uniquement pour planifier/supprimer) & Messages (connectés)
 app.get('/api/sessions', (req, res) => {
   res.json({ sessions: db.prepare('SELECT * FROM sessions ORDER BY scheduled_at ASC, id DESC').all() });
 });
 
-app.post('/api/sessions', auth, (req, res) => {
+app.post('/api/sessions', auth, adminOnly, (req, res) => {
   const { title, scheduled_at, meeting_link, description } = req.body || {};
   if (!title?.trim() || !scheduled_at || Number.isNaN(Date.parse(scheduled_at))) {
     return res.status(400).json({ error: 'Titre et date valides requis.' });
@@ -347,15 +328,12 @@ app.post('/api/sessions', auth, (req, res) => {
   res.status(201).json({ session: db.prepare('SELECT * FROM sessions WHERE id = ?').get(Number(r.lastInsertRowid)) });
 });
 
-app.delete('/api/sessions/:id', auth, (req, res) => {
-  const s = db.prepare('SELECT * FROM sessions WHERE id = ?').get(Number(req.params.id));
-  if (!s) return res.status(404).json({ error: 'Introuvable.' });
-  if (req.user.role !== 'admin' && s.created_by !== req.user.id) return res.status(403).json({ error: 'Non autorisé.' });
-  db.prepare('DELETE FROM sessions WHERE id = ?').run(s.id);
+app.delete('/api/sessions/:id', auth, adminOnly, (req, res) => {
+  db.prepare('DELETE FROM sessions WHERE id = ?').run(Number(req.params.id));
   res.json({ message: 'Séance supprimée.' });
 });
 
-app.get('/api/sessions/:roomKey/messages', (req, res) => {
+app.get('/api/sessions/:roomKey/messages', auth, (req, res) => {
   const messages = db.prepare('SELECT * FROM session_messages WHERE room_key = ? ORDER BY created_at ASC, id ASC LIMIT 150').all(String(req.params.roomKey || 'general'));
   res.json({ messages });
 });
@@ -373,6 +351,15 @@ app.post('/api/members', auth, adminOnly, (req, res) => {
   const hash = bcrypt.hashSync('CielOuvert2026!', 10);
   db.prepare('INSERT INTO users (name, email, password_hash, phone, role) VALUES (?, ?, ?, ?, ?)').run(name.trim(), norm, hash, (phone || '').trim(), role === 'admin' ? 'admin' : 'membre');
   res.status(201).json({ message: 'Membre ajouté.' });
+});
+
+app.patch('/api/members/:id/role', auth, adminOnly, (req, res) => {
+  const id = Number(req.params.id);
+  const { role } = req.body || {};
+  if (!['admin', 'membre'].includes(role)) return res.status(400).json({ error: 'Rôle invalide.' });
+  if (id === req.user.id && role !== 'admin') return res.status(400).json({ error: 'Impossible de retirer votre propre rôle admin.' });
+  db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, id);
+  res.json({ message: 'Rôle mis à jour.' });
 });
 
 app.delete('/api/members/:id', auth, adminOnly, (req, res) => {
@@ -401,7 +388,7 @@ app.put('/api/settings', auth, adminOnly, (req, res) => {
 });
 
 // Administration
-app.get('/api/admin/stats', (req, res) => {
+app.get('/api/admin/stats', auth, adminOnly, (req, res) => {
   res.json({
     stats: {
       themes: db.prepare('SELECT COUNT(*) AS c FROM themes').get().c,
@@ -456,20 +443,23 @@ app.post('/api/admin/reset', auth, adminOnly, (req, res) => {
   res.json({ message: 'Données réinitialisées.' });
 });
 
-// ==================== SOCKET.IO (CHAT + SIGNALISATION WEBRTC) ====================
+// Socket.IO (authentification requise pour rejoindre la salle de prière)
 const io = new Server(server, { cors: { origin: '*' } });
 const rooms = new Map();
 const getParticipants = rk => rooms.has(rk) ? Array.from(rooms.get(rk).values()) : [];
 
 io.use((socket, next) => {
   const token = socket.handshake.auth?.token;
-  if (token) {
-    try {
-      const dec = jwt.verify(token, JWT_SECRET);
-      socket.user = db.prepare('SELECT id, name, role FROM users WHERE id = ?').get(dec.id);
-    } catch {}
+  if (!token) return next(new Error('Compte requis pour rejoindre une séance.'));
+  try {
+    const dec = jwt.verify(token, JWT_SECRET);
+    const u = db.prepare('SELECT id, name, role FROM users WHERE id = ?').get(dec.id);
+    if (!u) return next(new Error('Compte invalide.'));
+    socket.user = u;
+    next();
+  } catch {
+    next(new Error('Session invalide.'));
   }
-  next();
 });
 
 function leaveRoom(socket) {
@@ -487,14 +477,14 @@ function leaveRoom(socket) {
 }
 
 io.on('connection', socket => {
-  socket.on('join-room', ({ roomKey, userName, mediaEnabled }) => {
+  socket.on('join-room', ({ roomKey, mediaEnabled }) => {
     const rk = String(roomKey || 'general').trim() || 'general';
     if (socket.currentRoom && socket.currentRoom !== rk) leaveRoom(socket);
     socket.join(rk);
     socket.currentRoom = rk;
     if (!rooms.has(rk)) rooms.set(rk, new Map());
     const existing = getParticipants(rk).filter(p => p.socketId !== socket.id);
-    rooms.get(rk).set(socket.id, { socketId: socket.id, name: socket.user?.name || userName || 'Invité', mediaEnabled: !!mediaEnabled });
+    rooms.get(rk).set(socket.id, { socketId: socket.id, name: socket.user.name, mediaEnabled: !!mediaEnabled });
     socket.emit('room-joined', { roomKey: rk, participants: existing });
     io.to(rk).emit('room-participants', { roomKey: rk, participants: getParticipants(rk) });
   });
@@ -510,27 +500,22 @@ io.on('connection', socket => {
 
   socket.on('webrtc-offer', ({ targetSocketId, sdp }) => {
     const sender = socket.currentRoom && rooms.get(socket.currentRoom)?.get(socket.id);
-    io.to(targetSocketId).emit('webrtc-offer', { fromSocketId: socket.id, fromName: sender?.name || 'Membre', sdp });
+    io.to(targetSocketId).emit('webrtc-offer', { fromSocketId: socket.id, fromName: sender?.name || socket.user.name, sdp });
   });
   socket.on('webrtc-answer', ({ targetSocketId, sdp }) => io.to(targetSocketId).emit('webrtc-answer', { fromSocketId: socket.id, sdp }));
   socket.on('webrtc-ice-candidate', ({ targetSocketId, candidate }) => io.to(targetSocketId).emit('webrtc-ice-candidate', { fromSocketId: socket.id, candidate }));
 
-  socket.on('chat-message', ({ roomKey, message, senderName }) => {
+  socket.on('chat-message', ({ roomKey, message }) => {
     const rk = String(roomKey || socket.currentRoom || 'general').trim();
     const txt = String(message || '').trim();
     if (!txt) return;
-    const author = socket.user?.name || senderName || 'Invité';
     const sid = /^\d+$/.test(rk) && db.prepare('SELECT id FROM sessions WHERE id=?').get(Number(rk)) ? Number(rk) : null;
-    const r = db.prepare('INSERT INTO session_messages (session_id, room_key, user_id, sender_name, message) VALUES (?,?,?,?,?)').run(sid, rk, socket.user?.id || null, author, txt);
+    const r = db.prepare('INSERT INTO session_messages (session_id, room_key, user_id, sender_name, message) VALUES (?,?,?,?,?)').run(sid, rk, socket.user.id, socket.user.name, txt);
     io.to(rk).emit('chat-message', db.prepare('SELECT * FROM session_messages WHERE id=?').get(Number(r.lastInsertRowid)));
   });
 
   socket.on('disconnect', () => leaveRoom(socket));
 });
 
-// ==================== PAGE PRINCIPALE ====================
-app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
-
+app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 server.listen(PORT, () => console.log(`🕊️ CIEL OUVERT en ligne sur le port ${PORT}`));
