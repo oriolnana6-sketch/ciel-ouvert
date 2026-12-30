@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a5f" />
+  <title>CIEL OUVERT — Groupe de Prière</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <script src="/socket.io/socket.io.js" defer></script>
+  <style>
+    :root { --p:#1e3a5f; --pl:#4a7ba7; --bg:#f1f5f9; --s:#fff; --sa:#f8fafc; --t:#0f172a; --tm:#475569; --b:#dbe3ec; --ok:#15803d; --err:#b91c1c; }
+    body.dark { --bg:#0b1320; --s:#132033; --sa:#192a42; --t:#f1f5f9; --tm:#94a3b8; --b:#263b59; }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--t);line-height:1.5;padding-bottom:78px}
+    .hidden{display:none!important}
+    .mt{margin-top:.7rem}.pre{white-space:pre-wrap}.muted{color:var(--tm);font-size:.9rem}
+    header{background:linear-gradient(135deg,#1e3a5f,#4a7ba7);color:#fff;padding:.8rem 1rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.6rem;position:sticky;top:0;z-index:40}
+    .brand{display:flex;align-items:center;gap:.7rem}
+    .logo{position:relative;width:50px;height:50px;border-radius:50%;background:radial-gradient(#4a7ba7,#1e3a5f);border:2px solid #cbd5e1;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+    .rays{position:absolute;inset:-8px;background:conic-gradient(rgba(255,255,255,.25) 0 20deg,transparent 20deg 60deg,rgba(255,255,255,.25) 60deg 80deg,transparent 80deg 180deg,rgba(255,255,255,.2) 180deg 200deg,transparent 200deg)}
+    .logo img{width:100%;height:100%;object-fit:cover;position:relative;z-index:2}
+    .logo-fb{font-size:1.6rem;z-index:2}
+    .brand h1{font-size:1.1rem;letter-spacing:.08em}
+    .brand small{display:block;font-size:.68rem;letter-spacing:.12em;color:#dbeafe}
+    .brand em{display:block;font-size:.75rem;color:#e2e8f0}
+    .hbtns{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
+    .hbtn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:9px;padding:.38rem .6rem;cursor:pointer;font-size:.82rem}
+    .pill-net{font-size:.72rem;padding:.2rem .5rem;border-radius:99px;background:rgba(34,197,94,.25)}
+    .pill-net.off{background:rgba(239,68,68,.35)}
+    main{max-width:1080px;margin:1rem auto;padding:0 .9rem;display:flex;flex-direction:column;gap:1rem}
+    .tab{display:none;flex-direction:column;gap:1rem}.tab.active{display:flex}
+    .card{background:var(--s);border:1px solid var(--b);border-radius:14px;padding:1rem;box-shadow:0 4px 14px rgba(30,58,95,.07)}
+    .grid2{display:grid;grid-template-columns:1fr;gap:1rem}@media(min-width:760px){.grid2{grid-template-columns:1fr 1fr}}
+    .ch{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.75rem}
+    .ch h2{font-size:1.04rem;color:var(--p)}body.dark .ch h2{color:#93c5fd}
+    .badge{background:rgba(74,123,167,.16);color:var(--p);padding:.15rem .55rem;border-radius:99px;font-size:.76rem;font-weight:700}
+    body.dark .badge{color:#bfdbfe}
+    .badge.ok{background:rgba(21,128,61,.18);color:var(--ok)}body.dark .badge.ok{color:#86efac}
+    .btn{border:none;border-radius:9px;padding:.52rem .9rem;font-weight:600;cursor:pointer;font-size:.88rem;display:inline-flex;align-items:center;gap:.35rem;text-decoration:none}
+    .btn-sm{padding:.32rem .6rem;font-size:.78rem}
+    .bp{background:var(--p);color:#fff}.bo{background:transparent;border:1px solid var(--pl);color:var(--p)}body.dark .bo{color:#93c5fd}
+    .bd{background:var(--err);color:#fff}.bs{background:var(--ok);color:#fff}
+    .row{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem}
+    form{display:flex;flex-direction:column;gap:.65rem}
+    label{display:flex;flex-direction:column;gap:.25rem;font-size:.85rem;font-weight:600}
+    label.chk{flex-direction:row;align-items:center;gap:.45rem}
+    input,select,textarea{width:100%;padding:.55rem .7rem;border:1px solid var(--b);border-radius:9px;background:var(--sa);color:var(--t);font-family:inherit;font-size:.92rem}
+    .inline{display:flex;gap:.45rem}.inline input{flex:1}
+    .box{background:var(--sa);border:1px solid var(--b);border-radius:11px;padding:.75rem}
+    .box.sel{border:2px solid var(--pl)}
+    .top{display:flex;justify-content:space-between;align-items:flex-start;gap:.45rem}
+    .meta{font-size:.76rem;color:var(--tm);margin-top:.25rem}
+    .banner{background:rgba(74,123,167,.12);border-left:4px solid var(--pl);padding:.55rem .75rem;border-radius:8px;font-size:.88rem}
+    .alert{background:#fef3c7;color:#92400e;border-left:4px solid #d97706;padding:.55rem .85rem;border-radius:9px;font-size:.88rem}
+    .alert.info{background:#e0f2fe;color:#075985;border-left-color:var(--pl)}
+    body.dark .alert{background:#3b2a10;color:#fde68a}body.dark .alert.info{background:#102a43;color:#bae6fd}
+    .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.6rem;background:#0f172a;padding:.65rem;border-radius:11px;min-height:190px;align-items:center}
+    .vtile{position:relative;background:#1e293b;border-radius:9px;overflow:hidden;aspect-ratio:16/10}
+    .vtile video{width:100%;height:100%;object-fit:cover}
+    .vtile span{position:absolute;bottom:5px;left:6px;background:rgba(0,0,0,.7);color:#fff;font-size:.72rem;padding:.1rem .45rem;border-radius:5px}
+    .chat{display:flex;flex-direction:column;background:var(--sa);border:1px solid var(--b);border-radius:11px;padding:.7rem;height:340px}
+    .cmsgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:.4rem;margin:.45rem 0}
+    .cmsg{background:var(--s);border:1px solid var(--b);border-radius:8px;padding:.4rem .6rem;font-size:.86rem}
+    .bnav{position:fixed;bottom:0;left:0;right:0;background:var(--s);border-top:1px solid var(--b);display:grid;grid-template-columns:repeat(6,1fr);z-index:45}
+    .bnav button{border:none;background:none;color:var(--tm);padding:.45rem .15rem;display:flex;flex-direction:column;align-items:center;cursor:pointer;font-size:1.05rem}
+    .bnav small{font-size:.66rem;font-weight:600}.bnav button.active{color:var(--p);background:rgba(74,123,167,.1)}
+    body.dark .bnav button.active{color:#93c5fd}
+    .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:60}
+    .mcard{background:var(--s);border-radius:14px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;padding:1.1rem}
+    .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:.5rem;margin:.6rem 0}
+    .stat{background:var(--sa);border:1px solid var(--b);border-radius:9px;padding:.55rem;text-align:center}
+    .stat strong{display:block;font-size:1.25rem;color:var(--p)}body.dark .stat strong{color:#93c5fd}
+    .toasts{position:fixed;top:72px;right:12px;z-index:90;display:flex;flex-direction:column;gap:.4rem}
+    .toast{background:var(--p);color:#fff;padding:.6rem .9rem;border-radius:9px;font-size:.85rem}
+    .toast.err{background:var(--err)}.toast.ok{background:var(--ok)}
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">
+      <div class="rays"></div>
+      <img src="/logo.png" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+      <span class="logo-fb" style="display:flex">🕊️</span>
+    </div>
+    <div>
+      <h1>CIEL OUVERT</h1>
+      <small>GROUPE DE PRIÈRE</small>
+      <em>« Susciter des disciples zélés »</em>
+    </div>
+  </div>
+  <div class="hbtns">
+    <span id="net-pill" class="pill-net">En ligne</span>
+    <button id="btn-install" class="hbtn hidden">📲 Installer</button>
+    <button id="btn-dark" class="hbtn">🌙</button>
+    <button id="btn-mem" class="hbtn">👥</button>
+    <button id="btn-adm" class="hbtn">⚙️</button>
+    <button id="btn-auth" class="hbtn">Connexion</button>
+  </div>
+</header>
+
+<main>
+  <div id="reminders" class="hidden" style="display:flex;flex-direction:column;gap:.45rem"></div>
+
+  <!-- ACCUEIL -->
+  <section id="t-home" class="tab active">
+    <div class="grid2">
+      <div class="card">
+        <div class="ch"><h2>📖 Thème de la semaine</h2><span id="h-week" class="badge">...</span></div>
+        <div id="h-theme"><p class="muted">Chargement...</p></div>
+        <div class="row">
+          <button class="btn bp" onclick="goTab('themes')">Approfondir & Notes</button>
+          <button class="btn bo" onclick="askNotif()">🔔 Activer rappels</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch"><h2>🕯️ Prochaine séance</h2></div>
+        <div id="h-session"><p class="muted">Aucune séance planifiée.</p></div>
+        <div class="row">
+          <button class="btn bo" onclick="goTab('prayers')">🙏 Prières</button>
+          <button class="btn bo" onclick="goTab('bible')">📜 Bible</button>
+          <button class="btn bo" onclick="goTab('room')">🎥 Salle</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><h2>✨ Vision & Règles</h2><button id="btn-edit-vis" class="btn btn-sm bo hidden" onclick="toggleVisForm()">Modifier (Admin)</button></div>
+      <div class="grid2">
+        <div class="box"><strong>Notre Vision</strong><p id="pub-vis" class="pre mt"></p></div>
+        <div class="box"><strong>Nos Règles</strong><p id="pub-rul" class="pre mt"></p></div>
+      </div>
+      <form id="f-vis" class="hidden mt">
+        <label>Vision<textarea id="in-vis" rows="3"></textarea></label>
+        <label>Règles<textarea id="in-rul" rows="4"></textarea></label>
+        <button class="btn bp" type="submit">Enregistrer</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- THÈMES & NOTES & APPROFONDISSEMENT -->
+  <section id="t-themes" class="tab">
+    <div class="card">
+      <div class="ch"><h2>📌 Publier un thème</h2><button class="btn btn-sm bp" onclick="document.getElementById('f-theme').classList.toggle('hidden')">+ Nouveau</button></div>
+      <form id="f-theme" class="hidden">
+        <div class="grid2">
+          <label>Titre<input id="th-title" required></label>
+          <label>Semaine<input id="th-week" placeholder="Semaine du..." required></label>
+        </div>
+        <label>Verset clé<input id="th-verse" required></label>
+        <label>Méditation<textarea id="th-med" rows="3" required></textarea></label>
+        <button class="btn bp" type="submit">Publier</button>
+      </form>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="ch"><h2>📚 Tous les thèmes</h2></div><div id="themes-list" style="display:flex;flex-direction:column;gap:.6rem"></div></div>
+      <div class="card">
+        <div class="ch"><h2>📝 Notes du thème</h2></div>
+        <div id="sel-th-banner" class="banner">Sélectionnez un thème.</div>
+        <form id="f-note" class="mt"><textarea id="note-txt" rows="2" placeholder="Ajouter une note..." required></textarea><button class="btn bp" type="submit">Ajouter note</button></form>
+        <div id="notes-list" class="mt" style="display:flex;flex-direction:column;gap:.55rem"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><h2>🔍 Approfondissement (Méthode inductive en 5 questions)</h2></div>
+      <div class="grid2">
+        <form id="f-ind">
+          <label>1. Observation — Que dit le texte ?<textarea id="q1" rows="2"></textarea></label>
+          <label>2. Observation — Quel est le contexte ?<textarea id="q2" rows="2"></textarea></label>
+          <label>3. Interprétation — Quelle vérité spirituelle ?<textarea id="q3" rows="2"></textarea></label>
+          <label>4. Application — Action concrète cette semaine ?<textarea id="q4" rows="2"></textarea></label>
+          <label>5. Prière personnelle<textarea id="q5" rows="2"></textarea></label>
+          <div class="row">
+            <button type="button" class="btn bo" onclick="saveIndLocal()">💾 Sauver localement</button>
+            <button type="submit" class="btn bp">📝 Publier en note</button>
+          </div>
+        </form>
+        <div>
+          <strong>Versets associés au thème</strong>
+          <div class="inline mt"><input id="deep-q" placeholder="Mot-clé (foi, prière, esprit...)"><button class="btn bp" type="button" onclick="deepSearch()">Trouver</button></div>
+          <div id="deep-res" class="mt" style="display:flex;flex-direction:column;gap:.5rem"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRIÈRES -->
+  <section id="t-prayers" class="tab">
+    <div class="card">
+      <div class="ch"><h2>🙏 Mur de prière</h2></div>
+      <form id="f-pray">
+        <label>Sujet<input id="pr-title" required></label>
+        <label>Détails<textarea id="pr-desc" rows="2"></textarea></label>
+        <label class="chk"><input type="checkbox" id="pr-anon" style="width:auto"> Publier anonymement</label>
+        <button class="btn bp" type="submit">Déposer le sujet</button>
+      </form>
+    </div>
+    <div class="card">
+      <div class="ch">
+        <h2>Intercessions</h2>
+        <div class="row" style="margin:0">
+          <button class="btn btn-sm bp" onclick="setPrayFilter('all')">Toutes</button>
+          <button class="btn btn-sm bo" onclick="setPrayFilter('pending')">En attente</button>
+          <button class="btn btn-sm bo" onclick="setPrayFilter('answered')">Exaucées</button>
+        </div>
+      </div>
+      <div id="prayers-list" style="display:flex;flex-direction:column;gap:.6rem"></div>
+    </div>
+  </section>
+
+  <!-- BIBLE LSG 1910 -->
+  <section id="t-bible" class="tab">
+    <div class="card">
+      <div class="ch"><h2>📜 Sainte Bible — Louis Segond 1910 (66 livres)</h2><span id="b-cache-badge" class="badge">0 chap. en cache</span></div>
+      <div class="inline"><input id="b-search" placeholder="Référence (Jean 3:16) ou mot-clé (amour, foi)..."><button class="btn bp" onclick="searchBible()">Rechercher</button></div>
+      <div id="b-search-res" class="mt hidden" style="display:flex;flex-direction:column;gap:.45rem"></div>
+      <div class="grid2 mt">
+        <label>Livre<select id="b-book"></select></label>
+        <label>Chapitre<select id="b-chap"></select></label>
+      </div>
+      <div class="row">
+        <button class="btn bo" onclick="prevChap()">◀ Précédent</button>
+        <button class="btn bo" onclick="nextChap()">Suivant ▶</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><h3 id="b-title">Genèse 1</h3><span id="b-off" class="badge hidden">Hors ligne OK</span></div>
+      <div id="b-verses" style="display:flex;flex-direction:column;gap:.4rem"></div>
+    </div>
+  </section>
+
+  <!-- SÉANCES -->
+  <section id="t-sessions" class="tab">
+    <div class="card">
+      <div class="ch"><h2>📅 Planifier une séance</h2></div>
+      <form id="f-sess">
+        <div class="grid2">
+          <label>Titre<input id="se-title" required></label>
+          <label>Date et heure<input id="se-date" type="datetime-local" required></label>
+        </div>
+        <label>Lien externe (optionnel)<input id="se-link" type="url" placeholder="https://..."></label>
+        <label>Description<textarea id="se-desc" rows="2"></textarea></label>
+        <button class="btn bp" type="submit">Planifier</button>
+      </form>
+    </div>
+    <div class="card"><div class="ch"><h2>🗓️ Séances à venir</h2></div><div id="sessions-list" style="display:flex;flex-direction:column;gap:.6rem"></div></div>
+  </section>
+
+  <!-- SALLE DE PRIÈRE WEBRTC + CHAT -->
+  <section id="t-room" class="tab">
+    <div class="card">
+      <div class="ch">
+        <h2>🎥 Salle de prière en ligne</h2>
+        <select id="room-sel" style="width:auto;min-width:200px"><option value="general">Salle Permanente</option></select>
+      </div>
+      <div class="row" style="margin-bottom:.8rem">
+        <button id="b-join" class="btn bp" onclick="startMedia()">🎙️ Rejoindre Audio/Vidéo</button>
+        <button id="b-mic" class="btn bo hidden" onclick="toggleMic()">🎤 Micro</button>
+        <button id="b-cam" class="btn bo hidden" onclick="toggleCam()">📹 Caméra</button>
+        <button id="b-leave" class="btn bd hidden" onclick="stopMedia()">Quitter l'appel</button>
+      </div>
+      <div class="grid2">
+        <div>
+          <div id="vgrid" class="vgrid"><p class="muted" id="vempty" style="color:#cbd5e1;text-align:center;padding:1rem">Activez l'audio/vidéo ci-dessus ou discutez dans le chat.</p></div>
+          <div class="box mt"><strong>Participants (<span id="p-cnt">0</span>) :</strong> <span id="p-list" class="muted"></span></div>
+        </div>
+        <div class="chat">
+          <strong>💬 Chat en temps réel</strong>
+          <div id="cmsgs" class="cmsgs"></div>
+          <form id="f-chat" class="inline"><input id="c-in" placeholder="Écrire un message..." required><button class="btn bp" type="submit">Envoyer</button></form>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bnav">
+  <button class="active" data-tab="home" onclick="goTab('home')">🏠<small>Accueil</small></button>
+  <button data-tab="themes" onclick="goTab('themes')">📖<small>Thèmes</small></button>
+  <button data-tab="prayers" onclick="goTab('prayers')">🙏<small>Prières</small></button>
+  <button data-tab="bible" onclick="goTab('bible')">📜<small>Bible</small></button>
+  <button data-tab="sessions" onclick="goTab('sessions')">📅<small>Séances</small></button>
+  <button data-tab="room" onclick="goTab('room')">🎥<small>Salle</small></button>
+</nav>
+
+<!-- MODALE AUTH -->
+<div id="m-auth" class="modal hidden">
+  <div class="mcard">
+    <div class="ch"><h2>Compte — CIEL OUVERT</h2><button class="btn btn-sm bo" onclick="closeM('m-auth')">✕</button></div>
+    <div id="auth-on" class="hidden">
+      <p>Connecté : <strong id="u-name"></strong> (<span id="u-role"></span>)</p>
+      <button class="btn bd mt" onclick="logout()">Se déconnecter</button>
+    </div>
+    <div id="auth-off">
+      <div class="row" style="margin-bottom:.7rem">
+        <button class="btn btn-sm bp" onclick="toggleAuthTab('login')">Connexion</button>
+        <button class="btn btn-sm bo" onclick="toggleAuthTab('reg')">Inscription</button>
+      </div>
+      <form id="f-login">
+        <label>Email<input id="l-email" type="email" required></label>
+        <label>Mot de passe<input id="l-pass" type="password" required></label>
+        <button class="btn bp" type="submit">Se connecter</button>
+      </form>
+      <form id="f-reg" class="hidden">
+        <label>Nom complet<input id="r-name" required></label>
+        <label>Email<input id="r-email" type="email" required></label>
+        <label>Téléphone / WhatsApp<input id="r-phone"></label>
+        <label>Mot de passe (min 6)<input id="r-pass" type="password" minlength="6" required></label>
+        <button class="btn bp" type="submit">Créer mon compte</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- MODALE MEMBRES -->
+<div id="m-mem" class="modal hidden">
+  <div class="mcard">
+    <div class="ch"><h2>👥 Membres</h2><button class="btn btn-sm bo" onclick="closeM('m-mem')">✕</button></div>
+    <form id="f-mem" class="hidden" style="margin-bottom:.8rem">
+      <label>Nom<input id="m-name" required></label>
+      <label>Email<input id="m-email" type="email" required></label>
+      <label>Téléphone/WhatsApp<input id="m-phone"></label>
+      <label>Rôle<select id="m-role"><option value="membre">Membre</option><option value="admin">Admin</option></select></label>
+      <button class="btn bp" type="submit">Ajouter membre</button>
+    </form>
+    <div id="mem-list" style="display:flex;flex-direction:column;gap:.5rem"></div>
+  </div>
+</div>
+
+<!-- MODALE ADMIN -->
+<div id="m-adm" class="modal hidden">
+  <div class="mcard">
+    <div class="ch"><h2>⚙️ Administration</h2><button class="btn btn-sm bo" onclick="closeM('m-adm')">✕</button></div>
+    <div id="adm-stats" class="stats"></div>
+    <div class="mt">
+      <strong>Mot de passe admin local (optionnel)</strong>
+      <div class="inline mt"><input id="pin-in" type="password" placeholder="Code local"><button class="btn bo" onclick="savePin()">Sauver</button></div>
+    </div>
+    <div class="row mt">
+      <button class="btn bp" onclick="exportAll()">⬇️ Exporter JSON</button>
+      <label class="btn bo" style="flex-direction:row;margin:0;cursor:pointer">⬆️ Importer JSON<input type="file" id="imp-file" accept="application/json" hidden></label>
+      <button class="btn bd" onclick="resetAll()">🗑️ Réinitialiser</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts" class="toasts"></div>
+
+<script>
+const BOOKS=[['GEN','Genèse','Genesis',50,'AT'],['EXO','Exode','Exodus',40,'AT'],['LEV','Lévitique','Leviticus',27,'AT'],['NUM','Nombres','Numbers',36,'AT'],['DEU','Deutéronome','Deuteronomy',34,'AT'],['JOS','Josué','Joshua',24,'AT'],['JDG','Juges','Judges',21,'AT'],['RUT','Ruth','Ruth',4,'AT'],['1SA','1 Samuel','1 Samuel',31,'AT'],['2SA','2 Samuel','2 Samuel',24,'AT'],['1KI','1 Rois','1 Kings',22,'AT'],['2KI','2 Rois','2 Kings',25,'AT'],['1CH','1 Chroniques','1 Chronicles',29,'AT'],['2CH','2 Chroniques','2 Chronicles',36,'AT'],['EZR','Esdras','Ezra',10,'AT'],['NEH','Néhémie','Nehemiah',13,'AT'],['EST','Esther','Esther',10,'AT'],['JOB','Job','Job',42,'AT'],['PSA','Psaumes','Psalms',150,'AT'],['PRO','Proverbes','Proverbs',31,'AT'],['ECC','Ecclésiaste','Ecclesiastes',12,'AT'],['SNG','Cantique','Song of Solomon',8,'AT'],['ISA','Ésaïe','Isaiah',66,'AT'],['JER','Jérémie','Jeremiah',52,'AT'],['LAM','Lamentations','Lamentations',5,'AT'],['EZK','Ézéchiel','Ezekiel',48,'AT'],['DAN','Daniel','Daniel',12,'AT'],['HOS','Osée','Hosea',14,'AT'],['JOL','Joël','Joel',3,'AT'],['AMO','Amos','Amos',9,'AT'],['OBA','Abdias','Obadiah',1,'AT'],['JON','Jonas','Jonah',4,'AT'],['MIC','Michée','Micah',7,'AT'],['NAM','Nahum','Nahum',3,'AT'],['HAB','Habacuc','Habakkuk',3,'AT'],['ZEP','Sophonie','Zephaniah',3,'AT'],['HAG','Aggée','Haggai',2,'AT'],['ZEC','Zacharie','Zechariah',14,'AT'],['MAL','Malachie','Malachi',4,'AT'],['MAT','Matthieu','Matthew',28,'NT'],['MRK','Marc','Mark',16,'NT'],['LUK','Luc','Luke',24,'NT'],['JHN','Jean','John',21,'NT'],['ACT','Actes','Acts',28,'NT'],['ROM','Romains','Romans',16,'NT'],['1CO','1 Corinthiens','1 Corinthians',16,'NT'],['2CO','2 Corinthiens','2 Corinthians',13,'NT'],['GAL','Galates','Galatians',6,'NT'],['EPH','Éphésiens','Ephesians',6,'NT'],['PHP','Philippiens','Philippians',4,'NT'],['COL','Colossiens','Colossians',4,'NT'],['1TH','1 Thessaloniciens','1 Thessalonians',5,'NT'],['2TH','2 Thessaloniciens','2 Thessalonians',3,'NT'],['1TI','1 Timothée','1 Timothy',6,'NT'],['2TI','2 Timothée','2 Timothy',4,'NT'],['TIT','Tite','Titus',3,'NT'],['PHM','Philémon','Philemon',1,'NT'],['HEB','Hébreux','Hebrews',13,'NT'],['JAS','Jacques','James',5,'NT'],['1PE','1 Pierre','1 Peter',5,'NT'],['2PE','2 Pierre','2 Peter',3,'NT'],['1JN','1 Jean','1 John',5,'NT'],['2JN','2 Jean','2 John',1,'NT'],['3JN','3 Jean','3 John',1,'NT'],['JUD','Jude','Jude',1,'NT'],['REV','Apocalypse','Revelation',22,'NT']].map(([id,name,api,ch,t])=>({id,name,api,ch,t}));
+const STARTER=[{bookId:'JHN',bookName:'Jean',chapter:3,verse:16,text:'Car Dieu a tant aimé le monde qu\'il a donné son Fils unique, afin que quiconque croit en lui ne périsse point, mais qu\'il ait la vie éternelle.'},{bookId:'JAS',bookName:'Jacques',chapter:5,verse:16,text:'La prière fervente du juste a une grande efficace.'},{bookId:'PHP',bookName:'Philippiens',chapter:4,verse:6,text:'Ne vous inquiétez de rien ; mais en toute chose faites connaître vos besoins à Dieu par des prières.'},{bookId:'GAL',bookName:'Galates',chapter:5,verse:16,text:'Marchez selon l\'Esprit, et vous n\'accomplirez pas les désirs de la chair.'},{bookId:'HEB',bookName:'Hébreux',chapter:11,verse:1,text:'Or la foi est une ferme assurance des choses qu\'on espère.'}];
+
+let user=JSON.parse(localStorage.getItem('co_user')||'null'), token=localStorage.getItem('co_tok')||'';
+let themes=[], prayers=[], sessions=[], selTheme=null, prayFilter='all', curBook='GEN', curChap=1, deferredPrompt=null;
+let socket=null, curRoom='general', localStream=null, peers=new Map(), mediaOn=false, micOn=true, camOn=true;
+
+const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fmt=d=>d?new Date(d).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+function toast(m,t=''){const d=document.createElement('div');d.className='toast '+t;d.textContent=m;document.getElementById('toasts').appendChild(d);setTimeout(()=>d.remove(),3500);}
+async function api(url,opt={}){
+  const h={'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})};
+  const r=await fetch(url,{...opt,headers:h});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Erreur réseau');
+  return d;
+}
+
+function goTab(t){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.bnav button').forEach(x=>x.classList.remove('active'));
+  document.getElementById('t-'+t).classList.add('active');
+  document.querySelector(`.bnav button[data-tab="${t}"]`).classList.add('active');
+  if(t==='room')initSocket();
+}
+function closeM(id){document.getElementById(id).classList.add('hidden')}
+function toggleAuthTab(w){document.getElementById('f-login').classList.toggle('hidden',w!=='login');document.getElementById('f-reg').classList.toggle('hidden',w==='login');}
+function updateAuthUI(){
+  document.getElementById('btn-auth').textContent=user?'👤 '+user.name.split(' ')[0]:'Connexion';
+  document.getElementById('auth-on').classList.toggle('hidden',!user);
+  document.getElementById('auth-off').classList.toggle('hidden',!!user);
+  if(user){document.getElementById('u-name').textContent=user.name;document.getElementById('u-role').textContent=user.role;}
+  const adm=user?.role==='admin';
+  document.getElementById('btn-edit-vis').classList.toggle('hidden',!adm);
+  document.getElementById('f-mem').classList.toggle('hidden',!adm);
+}
+function logout(){token='';user=null;localStorage.removeItem('co_tok');localStorage.removeItem('co_user');updateAuthUI();closeM('m-auth');toast('Déconnecté.');}
+
+// THÈMES & NOTES
+async function loadThemes(){
+  try{const r=await api('/api/themes');themes=r.themes||[];localStorage.setItem('co_themes',JSON.stringify(themes));}
+  catch{themes=JSON.parse(localStorage.getItem('co_themes')||'[]');}
+  if(!selTheme&&themes.length)selTheme=themes[0].id;
+  const hw=document.getElementById('h-week'),ht=document.getElementById('h-theme');
+  if(!themes.length){hw.textContent='Aucun';ht.innerHTML='<p class="muted">Publiez un premier thème dans l\'onglet Thèmes.</p>';}
+  else{const l=themes[0];hw.textContent=l.week_label;ht.innerHTML=`<h3>${esc(l.title)}</h3><div class="banner mt">${esc(l.key_verse)}</div><p class="pre mt">${esc(l.meditation)}</p><div class="meta">Par ${esc(l.author_name)} • ${fmt(l.created_at)}</div>`;}
+  document.getElementById('themes-list').innerHTML=themes.map(t=>`<div class="box ${t.id===selTheme?'sel':''}"><div class="top"><div><strong>${esc(t.title)}</strong> <span class="badge">${esc(t.week_label)}</span></div><div class="row" style="margin:0"><button class="btn btn-sm bo" onclick="pickTheme(${t.id})">Notes (${t.notes_count||0})</button><button class="btn btn-sm bd" onclick="delTheme(${t.id})">🗑️</button></div></div><p class="mt"><em>${esc(t.key_verse)}</em></p><div class="meta">${esc(t.author_name)} • ${fmt(t.created_at)}</div></div>`).join('')||'<p class="muted">Aucun thème.</p>';
+  if(selTheme){await loadNotes(selTheme);loadInd();const s=themes.find(x=>x.id===selTheme);if(s)deepSearch(s.title);}
+}
+async function pickTheme(id){selTheme=id;await loadThemes();}
+async function delTheme(id){if(!confirm('Supprimer ce thème ?'))return;try{await api('/api/themes/'+id,{method:'DELETE'});if(selTheme===id)selTheme=null;await loadThemes();}catch(e){toast(e.message,'err');}}
+async function loadNotes(tid){
+  const t=themes.find(x=>x.id===tid);
+  document.getElementById('sel-th-banner').textContent=t?`Thème : ${t.title}`:'Sélectionnez un thème.';
+  let notes=[];
+  try{notes=(await api('/api/notes?themeId='+tid)).notes||[];localStorage.setItem('co_n_'+tid,JSON.stringify(notes));}
+  catch{notes=JSON.parse(localStorage.getItem('co_n_'+tid)||'[]');}
+  document.getElementById('notes-list').innerHTML=notes.map(n=>`<div class="box"><div class="top"><p class="pre">${esc(n.content)}</p><button class="btn btn-sm bo" onclick="delNote(${n.id})">✕</button></div><div class="meta">✍️ ${esc(n.author_name)} • ${fmt(n.created_at)}</div></div>`).join('')||'<p class="muted">Aucune note.</p>';
+}
+async function delNote(id){try{await api('/api/notes/'+id,{method:'DELETE'});await loadThemes();}catch(e){toast(e.message,'err');}}
+function loadInd(){const a=JSON.parse(localStorage.getItem('co_ind')||'{}')[selTheme]||{};['q1','q2','q3','q4','q5'].forEach(q=>document.getElementById(q).value=a[q]||'');}
+function saveIndLocal(){if(!selTheme)return;const a=JSON.parse(localStorage.getItem('co_ind')||'{}');a[selTheme]={q1:q1.value,q2:q2.value,q3:q3.value,q4:q4.value,q5:q5.value};localStorage.setItem('co_ind',JSON.stringify(a));toast('Méditation sauvegardée localement !','ok');}
+
+// PRIÈRES
+async function loadPrayers(){
+  try{prayers=(await api('/api/prayers')).prayers||[];localStorage.setItem('co_pray',JSON.stringify(prayers));}
+  catch{prayers=JSON.parse(localStorage.getItem('co_pray')||'[]');}
+  renderPrayers();
+}
+function setPrayFilter(f){prayFilter=f;renderPrayers();}
+function renderPrayers(){
+  const list=prayers.filter(p=>prayFilter==='all'||(prayFilter==='answered'?p.is_answered:!p.is_answered));
+  document.getElementById('prayers-list').innerHTML=list.map(p=>`<div class="box"><div class="top"><div><strong>${esc(p.title)}</strong> ${p.is_answered?'<span class="badge ok">✨ Exaucée</span>':''}</div><div class="row" style="margin:0"><button class="btn btn-sm ${p.is_answered?'bo':'bs'}" onclick="togPray(${p.id})">${p.is_answered?'Réouvrir':'✓ Exaucée'}</button><button class="btn btn-sm bd" onclick="delPray(${p.id})">🗑️</button></div></div>${p.description?`<p class="mt pre">${esc(p.description)}</p>`:''}<div class="meta">🙏 ${esc(p.author_name)} • ${fmt(p.created_at)}</div></div>`).join('')||'<p class="muted">Aucune prière.</p>';
+}
+async function togPray(id){try{const r=await api(`/api/prayers/${id}/answered`,{method:'PATCH'});toast(r.message,'ok');await loadPrayers();}catch(e){toast(e.message,'err');}}
+async function delPray(id){if(!confirm('Supprimer ?'))return;try{await api('/api/prayers/'+id,{method:'DELETE'});await loadPrayers();}catch(e){toast(e.message,'err');}}
+
+// BIBLE LSG 1910
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+const getBCache=()=>JSON.parse(localStorage.getItem('co_bible')||'{}');
+function updBCacheBadge(){const c=getBCache(),k=Object.keys(c);const v=k.reduce((a,x)=>a+(c[x].verses?.length||0),0);document.getElementById('b-cache-badge').textContent=`${k.length} chap. / ${v} versets`;}
+async function loadChap(bid,ch){
+  const b=BOOKS.find(x=>x.id===bid)||BOOKS[0]; curBook=b.id; curChap=Math.max(1,Math.min(ch,b.ch));
+  const c=getBCache(), key=b.id+'_'+curChap;
+  let data=c[key];
+  if(!data){
+    try{
+      let r=await fetch(`https://bible-api.com/${encodeURIComponent(b.api+' '+curChap)}?translation=lsg&single_chapter_book_matching=indifferent`);
+      let j=r.ok?await r.json():null;
+      if(!j?.verses?.length){r=await fetch(`https://bible-api.com/data/lsg/${b.id}/${curChap}`);j=await r.json();}
+      data={bookId:b.id,bookName:b.name,chapter:curChap,verses:(j.verses||[]).map(v=>({verse:Number(v.verse),text:v.text.trim()}))};
+      c[key]=data; localStorage.setItem('co_bible',JSON.stringify(c));
+    }catch{document.getElementById('b-verses').innerHTML='<p class="muted">Chapitre non disponible hors ligne.</p>';return;}
+  }
+  document.getElementById('b-title').textContent=`${data.bookName} ${data.chapter}`;
+  document.getElementById('b-off').classList.remove('hidden');
+  document.getElementById('b-verses').innerHTML=data.verses.map(v=>`<div><strong style="color:var(--pl)">${v.verse}</strong> ${esc(v.text)}</div>`).join('');
+  document.getElementById('b-book').value=b.id;
+  fillChaps(b.id); document.getElementById('b-chap').value=String(curChap);
+  updBCacheBadge();
+}
+function fillChaps(bid){const b=BOOKS.find(x=>x.id===bid);let h='';for(let i=1;i<=b.ch;i++)h+=`<option value="${i}">Chap. ${i}</option>`;document.getElementById('b-chap').innerHTML=h;}
+function prevChap(){if(curChap>1)loadChap(curBook,curChap-1);}
+function nextChap(){const b=BOOKS.find(x=>x.id===curBook);if(curChap<b.ch)loadChap(curBook,curChap+1);}
+async function bibleQuery(q){
+  const m=q.trim().match(/^([1-3]?\s?[a-zA-ZÀ-ÿ\s]+?)\s+(\d+)(?::(\d+))?$/);
+  if(m){
+    const b=BOOKS.find(x=>norm(x.name)===norm(m[1])||norm(x.name).startsWith(norm(m[1]))||norm(x.api)===norm(m[1]));
+    if(b){await loadChap(b.id,Number(m[2]));const d=getBCache()[b.id+'_'+m[2]];if(d)return (m[3]?d.verses.filter(v=>v.verse===Number(m[3])):d.verses).map(v=>({bookId:b.id,bookName:b.name,chapter:Number(m[2]),...v}));}
+  }
+  const nq=norm(q), c=getBCache(), res=[];
+  Object.values(c).forEach(ch=>(ch.verses||[]).forEach(v=>{if(norm(v.text).includes(nq))res.push({bookId:ch.bookId,bookName:ch.bookName,chapter:ch.chapter,...v});}));
+  STARTER.forEach(sv=>{if(norm(sv.text).includes(nq))res.push(sv);});
+  return res.slice(0,30);
+}
+async function searchBible(){
+  const q=document.getElementById('b-search').value.trim();if(!q)return;
+  const box=document.getElementById('b-search-res');box.classList.remove('hidden');
+  const r=await bibleQuery(q);
+  box.innerHTML=r.map(v=>`<div class="box"><div class="top"><strong>${esc(v.bookName)} ${v.chapter}:${v.verse}</strong><button class="btn btn-sm bo" onclick="loadChap('${v.bookId}',${v.chapter})">Ouvrir</button></div><p>${esc(v.text)}</p></div>`).join('')||'<p class="muted">Aucun résultat dans le cache.</p>';
+}
+async function deepSearch(preset){
+  const q=preset||document.getElementById('deep-q').value||'priere';
+  const r=await bibleQuery(q.split(/\s+/)[0]);
+  document.getElementById('deep-res').innerHTML=r.slice(0,5).map(v=>`<div class="box"><strong>${esc(v.bookName)} ${v.chapter}:${v.verse}</strong><p>${esc(v.text)}</p></div>`).join('')||'<p class="muted">Lisez des chapitres dans la Bible pour enrichir la recherche.</p>';
+}
+
+// SÉANCES & RAPPELS
+async function loadSessions(){
+  try{sessions=(await api('/api/sessions')).sessions||[];localStorage.setItem('co_sess',JSON.stringify(sessions));}
+  catch{sessions=JSON.parse(localStorage.getItem('co_sess')||'[]');}
+  const now=Date.now(), up=sessions.find(s=>new Date(s.scheduled_at).getTime()>=now-3600000);
+  document.getElementById('h-session').innerHTML=up?`<div class="banner"><strong>${esc(up.title)}</strong><div class="meta">📅 ${fmt(up.scheduled_at)}</div><button class="btn btn-sm bp mt" onclick="joinRoom('${up.id}')">Rejoindre la salle</button></div>`:'<p class="muted">Aucune séance prévue.</p>';
+  document.getElementById('sessions-list').innerHTML=sessions.map(s=>`<div class="box"><div class="top"><strong>${esc(s.title)}</strong><button class="btn btn-sm bd" onclick="delSess(${s.id})">🗑️</button></div><div class="meta">📅 ${fmt(s.scheduled_at)}</div><div class="row"><button class="btn btn-sm bp" onclick="joinRoom('${s.id}')">🎥 Salle intégrée</button>${s.meeting_link?`<a class="btn btn-sm bo" target="_blank" href="${esc(s.meeting_link)}">🔗 Lien</a>`:''}</div></div>`).join('')||'<p class="muted">Aucune séance.</p>';
+  document.getElementById('room-sel').innerHTML='<option value="general">Salle Permanente</option>'+sessions.map(s=>`<option value="${s.id}">${esc(s.title)}</option>`).join('');
+}
+async function delSess(id){if(!confirm('Supprimer ?'))return;await api('/api/sessions/'+id,{method:'DELETE'});await loadSessions();}
+function renderReminders(){
+  const box=document.getElementById('reminders'), al=[];
+  if(!themes.length)al.push('<div class="alert">⚠️ Aucun thème publié pour cette semaine.</div>');
+  else if((Date.now()-new Date(themes[0].created_at).getTime())>7*86400000)al.push('<div class="alert">⚠️ Rappel : le dernier thème date de plus de 7 jours !</div>');
+  const up=sessions.find(s=>new Date(s.scheduled_at).getTime()>=Date.now());
+  if(up){const d=Math.ceil((new Date(up.scheduled_at).getTime()-Date.now())/86400000);al.push(`<div class="alert info">🔔 Prochaine séance « ${esc(up.title)} » dans ${d} jour(s).</div>`);}
+  box.innerHTML=al.join(''); box.classList.toggle('hidden',!al.length);
+}
+async function askNotif(){if('Notification'in window && await Notification.requestPermission()==='granted')new Notification('CIEL OUVERT 🕊️',{body:'Rappels activés !'});}
+
+// VISION, MEMBRES, ADMIN
+async function loadSettings(){
+  try{const s=await api('/api/settings/public');localStorage.setItem('co_set',JSON.stringify(s));showSet(s);}
+  catch{showSet(JSON.parse(localStorage.getItem('co_set')||'{"vision":"Susciter des disciples zélés","rules":""}'));}
+}
+function showSet(s){pub_v=s.vision||'';pub_r=s.rules||'';document.getElementById('pub-vis').textContent=pub_v;document.getElementById('pub-rul').textContent=pub_r;document.getElementById('in-vis').value=pub_v;document.getElementById('in-rul').value=pub_r;}
+function toggleVisForm(){document.getElementById('f-vis').classList.toggle('hidden');}
+async function loadMembers(){
+  const box=document.getElementById('mem-list');
+  if(!token){box.innerHTML='<p class="muted">Connectez-vous pour voir les membres.</p>';return;}
+  try{
+    const ms=(await api('/api/members')).members||[];
+    box.innerHTML=ms.map(m=>`<div class="box"><div class="top"><div><strong>${esc(m.name)}</strong> <span class="badge">${m.role}</span><div class="meta">${esc(m.email)} ${m.phone?'• '+esc(m.phone):''}</div></div><div class="row" style="margin:0">${m.phone?`<a class="btn btn-sm bo" target="_blank" href="https://wa.me/${m.phone.replace(/[^\d]/g,'')}">WhatsApp</a>`:''}${user?.role==='admin'&&m.id!==user.id?`<button class="btn btn-sm bd" onclick="delMem(${m.id})">🗑️</button>`:''}</div></div></div>`).join('');
+  }catch(e){box.innerHTML=`<p class="muted">${esc(e.message)}</p>`;}
+}
+async function delMem(id){await api('/api/members/'+id,{method:'DELETE'});loadMembers();}
+async function openAdmin(){
+  document.getElementById('m-adm').classList.remove('hidden');
+  try{
+    const s=(await api('/api/admin/stats')).stats;
+    document.getElementById('adm-stats').innerHTML=`<div class="stat"><strong>${s.themes}</strong>Thèmes</div><div class="stat"><strong>${s.notes}</strong>Notes</div><div class="stat"><strong>${s.prayers}</strong>Prières</div><div class="stat"><strong>${s.sessions}</strong>Séances</div><div class="stat"><strong>${s.members}</strong>Membres</div>`;
+  }catch{}
+}
+function checkPin(){const p=localStorage.getItem('co_pin');return !p||prompt('Code admin local :')===p;}
+function savePin(){const v=document.getElementById('pin-in').value.trim();if(v)localStorage.setItem('co_pin',v);else localStorage.removeItem('co_pin');toast('Code local mis à jour.');}
+async function exportAll(){
+  if(!checkPin())return toast('Code incorrect','err');
+  const srv=user?.role==='admin'?await api('/api/admin/export'):{};
+  const blob=new Blob([JSON.stringify({...srv,bible_cache:getBCache()},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ciel-ouvert-backup.json';a.click();
+}
+async function resetAll(){
+  if(!checkPin()||!confirm('Tout réinitialiser ?'))return;
+  if(user?.role==='admin')await api('/api/admin/reset',{method:'POST'});
+  localStorage.clear();location.reload();
+}
+
+// WEBRTC + CHAT SOCKET.IO
+function initSocket(){
+  if(socket||typeof io!=='function')return;
+  socket=io({auth:{token}});
+  socket.on('connect',()=>joinRoom(curRoom,false));
+  socket.on('room-joined',async({participants})=>{if(mediaOn)for(const p of participants)if(p.mediaEnabled)await mkOffer(p.socketId,p.name);});
+  socket.on('room-participants',({participants})=>{document.getElementById('p-cnt').textContent=participants.length;document.getElementById('p-list').textContent=participants.map(p=>(p.mediaEnabled?'🎙️ ':'💬 ')+p.name).join(', ');});
+  socket.on('webrtc-offer',async({fromSocketId,fromName,sdp})=>{const pc=getPC(fromSocketId,fromName);await pc.setRemoteDescription(sdp);await pc.setLocalDescription(await pc.createAnswer());socket.emit('webrtc-answer',{targetSocketId:fromSocketId,sdp:pc.localDescription});});
+  socket.on('webrtc-answer',async({fromSocketId,sdp})=>{const pc=peers.get(fromSocketId);if(pc)await pc.setRemoteDescription(sdp);});
+  socket.on('webrtc-ice-candidate',({fromSocketId,candidate})=>{const pc=peers.get(fromSocketId);if(pc&&candidate)pc.addIceCandidate(candidate).catch(()=>{});});
+  socket.on('user-left',({socketId})=>{peers.get(socketId)?.close();peers.delete(socketId);document.getElementById('vt-'+socketId)?.remove();});
+  socket.on('chat-message',m=>addMsg(m));
+}
+async function joinRoom(rk,switchT=true){
+  curRoom=String(rk||'general');
+  if(switchT)goTab('room');
+  document.getElementById('room-sel').value=curRoom;
+  if(socket?.connected)socket.emit('join-room',{roomKey:curRoom,userName:user?.name||'Invité',mediaEnabled:mediaOn});
+  try{const r=await api(`/api/sessions/${curRoom}/messages`);document.getElementById('cmsgs').innerHTML='';r.messages.forEach(addMsg);}catch{}
+}
+function addMsg(m){const b=document.getElementById('cmsgs'),d=document.createElement('div');d.className='cmsg';d.innerHTML=`<strong>${esc(m.sender_name)}</strong>: ${esc(m.message)}`;b.appendChild(d);b.scrollTop=b.scrollHeight;}
+function getPC(sid,name){
+  if(peers.has(sid))return peers.get(sid);
+  const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  peers.set(sid,pc);
+  if(localStream)localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+  pc.onicecandidate=e=>e.candidate&&socket.emit('webrtc-ice-candidate',{targetSocketId:sid,candidate:e.candidate});
+  pc.ontrack=e=>{document.getElementById('vempty')?.remove();let t=document.getElementById('vt-'+sid);if(!t){t=document.createElement('div');t.id='vt-'+sid;t.className='vtile';t.innerHTML=`<video autoplay playsinline></video><span>${esc(name)}</span>`;document.getElementById('vgrid').appendChild(t);}t.querySelector('video').srcObject=e.streams[0];};
+  return pc;
+}
+async function mkOffer(sid,name){const pc=getPC(sid,name);await pc.setLocalDescription(await pc.createOffer());socket.emit('webrtc-offer',{targetSocketId:sid,sdp:pc.localDescription});}
+async function startMedia(){
+  try{
+    try{localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:true});}catch{localStream=await navigator.mediaDevices.getUserMedia({audio:true});}
+    mediaOn=true;document.getElementById('vempty')?.remove();
+    let t=document.createElement('div');t.id='vt-local';t.className='vtile';t.innerHTML='<video autoplay playsinline muted></video><span>Vous</span>';
+    document.getElementById('vgrid').appendChild(t);t.querySelector('video').srcObject=localStream;
+    ['b-mic','b-cam','b-leave'].forEach(i=>document.getElementById(i).classList.remove('hidden'));
+    document.getElementById('b-join').classList.add('hidden');
+    initSocket();joinRoom(curRoom,false);
+  }catch(e){toast('Micro/caméra refusé : '+e.message,'err');}
+}
+function stopMedia(){localStream?.getTracks().forEach(t=>t.stop());localStream=null;peers.forEach(p=>p.close());peers.clear();mediaOn=false;document.getElementById('vgrid').innerHTML='<p class="muted" id="vempty" style="color:#cbd5e1;text-align:center;padding:1rem">Appel terminé.</p>';['b-mic','b-cam','b-leave'].forEach(i=>document.getElementById(i).classList.add('hidden'));document.getElementById('b-join').classList.remove('hidden');socket?.emit('media-state',{mediaEnabled:false});}
+function toggleMic(){micOn=!micOn;localStream?.getAudioTracks().forEach(t=>t.enabled=micOn);}
+function toggleCam(){camOn=!camOn;localStream?.getVideoTracks().forEach(t=>t.enabled=camOn);}
+
+// INITIALISATION
+document.addEventListener('DOMContentLoaded', async ()=>{
+  if(localStorage.getItem('co_dark')==='true')document.body.classList.add('dark');
+  document.getElementById('btn-dark').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('co_dark',document.body.classList.contains('dark'));};
+  document.getElementById('btn-auth').onclick=()=>document.getElementById('m-auth').classList.remove('hidden');
+  document.getElementById('btn-mem').onclick=()=>{document.getElementById('m-mem').classList.remove('hidden');loadMembers();};
+  document.getElementById('btn-adm').onclick=openAdmin;
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;document.getElementById('btn-install').classList.remove('hidden');});
+  document.getElementById('btn-install').onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;}};
+
+  document.getElementById('f-login').onsubmit=async e=>{e.preventDefault();try{const r=await api('/api/auth/login',{method:'POST',body:JSON.stringify({email:document.getElementById('l-email').value,password:document.getElementById('l-pass').value})});token=r.token;user=r.user;localStorage.setItem('co_tok',token);localStorage.setItem('co_user',JSON.stringify(user));updateAuthUI();closeM('m-auth');toast('Connecté !','ok');}catch(err){toast(err.message,'err');}};
+  document.getElementById('f-reg').onsubmit=async e=>{e.preventDefault();try{const r=await api('/api/auth/register',{method:'POST',body:JSON.stringify({name:document.getElementById('r-name').value,email:document.getElementById('r-email').value,phone:document.getElementById('r-phone').value,password:document.getElementById('r-pass').value})});token=r.token;user=r.user;localStorage.setItem('co_tok',token);localStorage.setItem('co_user',JSON.stringify(user));updateAuthUI();closeM('m-auth');toast(r.message,'ok');}catch(err){toast(err.message,'err');}};
+  document.getElementById('f-vis').onsubmit=async e=>{e.preventDefault();try{await api('/api/settings',{method:'PUT',body:JSON.stringify({vision:document.getElementById('in-vis').value,rules:document.getElementById('in-rul').value})});toggleVisForm();await loadSettings();toast('Enregistré !','ok');}catch(err){toast(err.message,'err');}};
+  document.getElementById('f-theme').onsubmit=async e=>{e.preventDefault();try{await api('/api/themes',{method:'POST',body:JSON.stringify({title:document.getElementById('th-title').value,week_label:document.getElementById('th-week').value,key_verse:document.getElementById('th-verse').value,meditation:document.getElementById('th-med').value})});e.target.reset();e.target.classList.add('hidden');await loadThemes();renderReminders();toast('Thème publié !','ok');}catch(err){toast(err.message,'err');}};
+  document.getElementById('f-note').onsubmit=async e=>{e.preventDefault();if(!selTheme)return;try{await api('/api/notes',{method:'POST',body:JSON.stringify({theme_id:selTheme,content:document.getElementById('note-txt').value})});document.getElementById('note-txt').value='';await loadThemes();toast('Note ajoutée !','ok');}catch(err){toast(err.message,'err');}};
+  document.getElementById('f-ind').onsubmit=async e=>{e.preventDefault();if(!selTheme)return;const txt=['1. Obs: '+q1.value,'2. Contexte: '+q2.value,'3. Interp: '+q3.value,'4. App: '+q4.value,'5. Prière: '+q5.value].join('\n');try{await api('/api/notes',{method:'POST',body:JSON.stringify({theme_id:selTheme,content:txt})});saveIndLocal();await loadThemes();toast('Méditation publiée !','ok');}catch(err){toast(err.message,'err');}};
+  document.getElementById('f-pray').onsubmit=async e=>{e.preventDefault();try{await api('/api/prayers',{method:'POST',body:JSON.stringify({title:document.getElementById('pr-title').value,description:document.getElementById('pr-desc').value,is_anonymous:document.getElementById('pr-anon').checked})});e.target.reset();await loadPrayers();toast('Prière publiée !','ok');}catch(err){toast(err.message,'err');}};
+  document.getElementById('f-sess').onsubmit=async e=>{e.preventDefault();try{await api('/api/sessions',{method:'POST',body:JSON.stringify({title:document.getElementById('se-title').value,scheduled_at:document.getElementById('se-date').value,meeting_link:document.getElementById('se-link').value,description:document.getElementById('se-desc').value})});e.target.reset();await loadSessions();renderReminders();toast('Séance planifiée !','ok');}catch(err){toast(err.message,'err');}};
+  document.getElementById('f-mem').onsubmit=async e=>{e.preventDefault();try{await api('/api/members',{method:'POST',body:JSON.stringify({name:document.getElementById('m-name').value,email:document.getElementById('m-email').value,phone:document.getElementById('m-phone').value,role:document.getElementById('m-role').value})});e.target.reset();loadMembers();toast('Membre ajouté !','ok');}catch(err){toast(err.message,'err');}};
+  document.getElementById('f-chat').onsubmit=e=>{e.preventDefault();const i=document.getElementById('c-in');if(i.value.trim()&&socket){socket.emit('chat-message',{roomKey:curRoom,message:i.value.trim(),senderName:user?.name||'Invité'});i.value='';}};
+  document.getElementById('room-sel').onchange=e=>joinRoom(e.target.value,false);
+  document.getElementById('imp-file').onchange=async e=>{const f=e.target.files[0];if(!f||!checkPin())return;const j=JSON.parse(await f.text());if(j.bible_cache)localStorage.setItem('co_bible',JSON.stringify(j.bible_cache));if(j.data&&user?.role==='admin')await api('/api/admin/import',{method:'POST',body:JSON.stringify(j)});location.reload();};
+
+  document.getElementById('b-book').innerHTML=BOOKS.map(b=>`<option value="${b.id}">${b.name} (${b.t})</option>`).join('');
+  document.getElementById('b-book').onchange=e=>loadChap(e.target.value,1);
+  document.getElementById('b-chap').onchange=e=>loadChap(curBook,Number(e.target.value));
+
+  updateAuthUI();
+  await Promise.all([loadThemes(),loadPrayers(),loadSessions(),loadSettings(),loadChap('GEN',1)]);
+  renderReminders();
+  initSocket();
+});
+</script>
+</body>
+</html>
